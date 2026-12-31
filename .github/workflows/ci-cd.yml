@@ -60,19 +60,21 @@ jobs:
     needs: build-and-push
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      KUBECONFIG_DATA: ${{ secrets.KUBECONFIG_DATA }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Configure kubeconfig
-        if: ${{ secrets.KUBECONFIG_DATA != '' }}
+        if: env.KUBECONFIG_DATA != ''
         run: |
           mkdir -p "$HOME/.kube"
-          echo "${{ secrets.KUBECONFIG_DATA }}" | base64 -d > "$HOME/.kube/config"
+          echo "$KUBECONFIG_DATA" | base64 -d > "$HOME/.kube/config"
           chmod 600 "$HOME/.kube/config"
 
       - name: Deploy manifests and roll out new image
-        if: ${{ secrets.KUBECONFIG_DATA != '' }}
+        if: env.KUBECONFIG_DATA != ''
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.build-and-push.outputs.image_tag }}
         run: |
@@ -88,6 +90,6 @@ jobs:
             -n wisecow --timeout=120s
 
       - name: Skip notice when KUBECONFIG_DATA is not set
-        if: ${{ secrets.KUBECONFIG_DATA == '' }}
+        if: env.KUBECONFIG_DATA == ''
         run: |
           echo "::notice::Set the KUBECONFIG_DATA secret (base64-encoded kubeconfig) to enable automatic CD deployment."
